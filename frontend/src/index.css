@@ -1,0 +1,253 @@
+/* =========================================================
+   IncludEd — Warm Paper & Sage Theme (Global Stylesheet)
+   ========================================================= */
+:root {
+  /* Core Surfaces */
+  --bg-canvas: #FAF9F6;          /* Warm Alabaster (Main Canvas) */
+  --bg-surface: #F3EFEA;         /* Soft Cream (Cards & Sections) */
+  --bg-elevated: #FFFFFF;        /* Crisp White (Inputs, Modals, Metric Boxes) */
+
+  /* Borders & Dividers */
+  --border-subtle: #E2DCD5;      /* Warm Sand */
+  --border-strong: #C8BEB3;      /* Deeper Sand for Hover/Focus */
+
+  /* Typography */
+  --text-primary: #1F2933;       /* Deep Charcoal (>12:1 contrast on Alabaster) */
+  --text-muted: #52606D;         /* Muted Slate Gray */
+  --text-inverse: #FAF9F6;       /* Off-white text on dark buttons */
+
+  /* Brand & Semantic Accents */
+  --accent-primary: #2D6A4F;     /* Deep Sage Green (Primary Actions) */
+  --accent-hover: #1B4332;       /* Forest Pine (Hover State) */
+  --accent-soft: #D8F3DC;        /* Soft Mint Tint (Badges / Active Pills) */
+  --accent-secondary: #D97706;   /* Muted Terracotta Amber (Highlights) */
+  --accent-secondary-soft: #FEF3C7;
+
+  /* Backward-Compatible Aliases for Existing Components */
+  --bg-primary: var(--bg-canvas);
+  --bg-secondary: var(--bg-surface);
+  --border-color: var(--border-subtle);
+  --accent-color: var(--accent-primary);
+
+  /* Layout & Focus */
+  --radius-card: 14px;
+  --radius-btn: 10px;
+  --focus-ring: 0 0 0 3px rgba(45, 106, 79, 0.35);
+}
+
+/* =========================================================
+   WCAG 2.1 High-Contrast Override (AccessibilityBar Toggle)
+   ========================================================= */
+body.high-contrast {
+  --bg-canvas: #000000;
+  --bg-surface: #121212;
+  --bg-elevated: #1A1A1A;
+  --border-subtle: #FFFF00;
+  --border-strong: #FFFF00;
+  --text-primary: #FFFFFF;
+  --text-muted: #E5E5E5;
+  --text-inverse: #000000;
+  --accent-primary: #FFFF00;
+  --accent-hover: #FFD60A;
+  --accent-soft: #262600;
+  --accent-secondary: #00FFFF;
+  --accent-secondary-soft: #002626;
+
+  /* High-Contrast Aliases */
+  --bg-primary: #000000;
+  --bg-secondary: #121212;
+  --border-color: #FFFF00;
+  --accent-color: #FFFF00;
+  --focus-ring: 0 0 0 3px #00FFFF;
+}
+
+/* =========================================================
+   Base Reset & Typography Comfort
+   ========================================================= */
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+/* Keyboard Accessibility Focus Ring */
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* =========================================================
+   Layout Containers & Cards
+   ========================================================= */
+.container {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 2rem 1.5rem;
+}
+
+.card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  padding: 1.5rem;
+  margin-top: 1.5rem;
+  transition: border-color 0.2s ease, transform 0.15s ease;
+}
+
+.card:hover {
+  border-color: var(--border-strong);
+}
+
+/* Lesson Reading Container (Optimized Line Length for Focus) */
+.lesson-reader {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  padding: 2rem;
+  max-width: 72ch;
+  margin: 1.5rem auto;
+}
+
+/* =========================================================
+   Navigation, Accessibility Bar & Mode Tabs
+   ========================================================= */
+.accessibility-bar {
+  background-color: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 0.65rem 2rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.navbar {
+  background-color: var(--bg-canvas);
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 1rem 2rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.brand-logo {
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: var(--accent-primary);
+  letter-spacing: -0.02em;
+}
+
+.mode-tabs {
+  display: flex;
+  gap: 0.5rem;
+  background-color: var(--bg-surface);
+  padding: 0.35rem;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+}
+
+.mode-tab {
+  background: transparent;
+  border: none;
+  padding: 0.5rem 1rem;
+  border-radius: 8px;
+  color: var(--text-muted);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.mode-tab.active {
+  background-color: var(--accent-primary);
+  color: var(--text-inverse);
+  font-weight: 600;
+}
+
+/* =========================================================
+   Buttons, Badges & Form Controls
+   ========================================================= */
+.btn-primary {
+  background-color: var(--accent-primary);
+  color: var(--text-inverse);
+  border: none;
+  border-radius: var(--radius-btn);
+  padding: 0.65rem 1.25rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.btn-primary:hover {
+  background-color: var(--accent-hover);
+}
+
+.btn-secondary {
+  background-color: var(--bg-elevated);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-btn);
+  padding: 0.6rem 1.15rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-secondary:hover,
+.btn-secondary.active {
+  background-color: var(--accent-soft);
+  border-color: var(--accent-primary);
+  color: var(--accent-hover);
+}
+
+.badge-sage {
+  display: inline-block;
+  background-color: var(--accent-soft);
+  color: var(--accent-hover);
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.badge-amber {
+  display: inline-block;
+  background-color: var(--accent-secondary-soft);
+  color: #92400E;
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+input[type="text"],
+input[type="email"],
+input[type="password"],
+textarea,
+select {
+  width: 100%;
+  background-color: var(--bg-elevated);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-btn);
+  padding: 0.7rem 0.95rem;
+  font-size: 1rem;
+  font-family: inherit;
+  transition: border-color 0.2s ease;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  border-color: var(--accent-primary);
+}
