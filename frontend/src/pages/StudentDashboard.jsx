@@ -108,23 +108,43 @@ export default function StudentDashboard({ user, onUserUpdate }) {
 
   const renderPdfViewer = () => (
     <div style={{ marginTop: '0.5rem' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem', flexWrap: 'wrap', gap: '0.5rem' }}>
         <strong>📄 Full Lesson Document (PDF)</strong>
-        <a
-          href={activeLesson.visualUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="btn-primary"
-          style={{ padding: '0.35rem 0.85rem', fontSize: '0.85rem', textDecoration: 'none' }}
-        >
-          Open PDF in New Tab
-        </a>
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <a
+            href={activeLesson.visualUrl}
+            download={`${activeLesson.title.replace(/\s+/g, '_')}.pdf`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn-primary"
+            style={{ padding: '0.4rem 0.9rem', fontSize: '0.85rem', textDecoration: 'none' }}
+          >
+            ⬇️ Download PDF
+          </a>
+          <a
+            href={activeLesson.visualUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{
+              padding: '0.4rem 0.9rem',
+              fontSize: '0.85rem',
+              textDecoration: 'none',
+              borderRadius: '8px',
+              border: '1px solid var(--accent-primary)',
+              backgroundColor: 'var(--bg-elevated)',
+              color: 'var(--accent-primary)',
+              fontWeight: '600'
+            }}
+          >
+            ↗️ Open in New Tab
+          </a>
+        </div>
       </div>
       <iframe
         src={activeLesson.visualUrl}
         title={activeLesson.title}
         width="100%"
-        height="560px"
+        height="600px"
         style={{ border: '1px solid var(--border-subtle)', borderRadius: '10px', backgroundColor: '#fff' }}
       />
     </div>
@@ -316,11 +336,13 @@ export default function StudentDashboard({ user, onUserUpdate }) {
                   </div>
                 )}
 
-                {isPdfLesson && renderPdfViewer()}
-
-                <article className="lesson-reader" style={{ margin: 0, maxWidth: '100%', fontSize: '1.1rem', lineHeight: '1.8' }}>
-                  <p style={{ margin: 0 }}>{activeLesson.readingText}</p>
-                </article>
+                {isPdfLesson ? (
+                  renderPdfViewer()
+                ) : (
+                  <article className="lesson-reader" style={{ margin: 0, maxWidth: '100%', fontSize: '1.1rem', lineHeight: '1.8' }}>
+                    <p style={{ margin: 0 }}>{activeLesson.readingText}</p>
+                  </article>
+                )}
               </div>
             )}
 
