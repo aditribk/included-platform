@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import AccessibilityBar from '../components/AccessibilityBar';
 import AiTutor from '../components/AiTutor.jsx';
 import { API_BASE_URL } from '../config.jsx';
@@ -11,14 +11,22 @@ export default function StudentDashboard({ user, onUserUpdate }) {
   const [quizResult, setQuizResult] = useState(null);
   const [speechStatus, setSpeechStatus] = useState('idle'); // 'idle' | 'speaking' | 'paused'
   const [speechSource, setSpeechSource] = useState(null); // 'summary' | 'full'
+  const speechQueueRef = useRef([]);
+  const speechActiveRef = useRef(false);
 
   const isPdfUrl = (url) =>
     Boolean(url && (/\.pdf(\?.*)?$/i.test(url) || url.startsWith('data:application/pdf')));
 
+  const stopSpeechEngine = () => {
+    speechActiveRef.current = false;
+    speechQueueRef.current = [];
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+  };
+
   useEffect(() => {
-    return () => {
-      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-    };
+    return () => stopSpeechEngine();
   }, [activeIndex]);
 
   useEffect(() => {
@@ -62,10 +70,58 @@ export default function StudentDashboard({ user, onUserUpdate }) {
 
   const isPdfLesson = isPdfUrl(activeLesson.visualUrl);
   const isImageFile = /\.(png|jpe?g|gif|webp|svg)$/i.test(activeLesson.visualUrl || '');
-  const cleanReadingText = (activeLesson.readingText || '').trim();
+  const cleanReadingText = (activeLesson.readingText || '')
+    .replace(/--\s*\d+\s*of\s*\d+\s*--/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
   const hasReadableText =
     cleanReadingText.length > 0 &&
     !cleanReadingText.startsWith('Accessible lesson material for ');
+
+  const splitIntoSpeechChunks = (text) => {
+    const normalized = text
+      .replace(/[●•▪]/g, '. ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const rawParts = normalized.split(/(?<=[.!?])\s+/);
+    const chunks = [];
+    let currentChunk = '';
+
+    for (const part of rawParts) {
+      if (!part.trim()) continue;
+      if ((currentChunk + ' ' + part).trim().length <= 180) {
+        currentChunk = (currentChunk + ' ' + part).trim();
+      } else {
+        if (currentChunk) chunks.push(currentChunk);
+        currentChunk = part.trim();
+      }
+    }
+    if (currentChunk) chunks.push(currentChunk);
+    return chunks;
+  };
+
+  const speakNextChunk = () => {
+    if (!speechActiveRef.current || !('speechSynthesis' in window)) return;
+    if (speechQueueRef.current.length === 0) {
+      speechActiveRef.current = false;
+      setSpeechStatus('idle');
+      setSpeechSource(null);
+      return;
+    }
+
+    const nextText = speechQueueRef.current.shift();
+    const utterance = new SpeechSynthesisUtterance(nextText);
+    utterance.rate = user?.speechRate || 0.9;
+    utterance.onend = () => {
+      if (speechActiveRef.current) speakNextChunk();
+    };
+    utterance.onerror = () => {
+      speechActiveRef.current = false;
+      setSpeechStatus('idle');
+      setSpeechSource(null);
+    };
+    window.speechSynthesis.speak(utterance);
+  };
 
   const handleToggleSpeech = (source, text) => {
     if (!('speechSynthesis' in window) || !text) return;
@@ -83,26 +139,16 @@ export default function StudentDashboard({ user, onUserUpdate }) {
       return;
     }
 
-    synth.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.rate = user?.speechRate || 0.9;
-    utterance.onend = () => {
-      setSpeechStatus('idle');
-      setSpeechSource(null);
-    };
-    utterance.onerror = () => {
-      setSpeechStatus('idle');
-      setSpeechSource(null);
-    };
+    stopSpeechEngine();
+    speechQueueRef.current = splitIntoSpeechChunks(text);
+    speechActiveRef.current = true;
     setSpeechSource(source);
     setSpeechStatus('speaking');
-    synth.speak(utterance);
+    speakNextChunk();
   };
 
   const handleStopSpeech = () => {
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
+    stopSpeechEngine();
     setSpeechStatus('idle');
     setSpeechSource(null);
   };
@@ -381,7 +427,7 @@ export default function StudentDashboard({ user, onUserUpdate }) {
                           🎧 PDF Audio Reader
                         </strong>
                         <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.9rem', color: 'var(--text-muted)' }}>
-                          Listen to the full extracted PDF lesson read aloud at your preferred speech pace ({user?.speechRate || 0.9}x).
+                          Listen to the complete PDF lesson read aloud at {user?.speechRate || 0.9}x speed.
                         </p>
                       </div>
 
@@ -396,7 +442,7 @@ export default function StudentDashboard({ user, onUserUpdate }) {
                             ? '⏸️ Pause Reading'
                             : speechSource === 'full' && speechStatus === 'paused'
                             ? '▶️ Resume Reading'
-                            : '🔊 Read PDF Aloud'}
+                            : '🔊 Read Full PDF Aloud'}
                         </button>
 
                         {speechSource === 'full' && speechStatus !== 'idle' && (
@@ -425,7 +471,7 @@ export default function StudentDashboard({ user, onUserUpdate }) {
                       backgroundColor: 'var(--bg-canvas)',
                       border: '1px solid var(--border-subtle)',
                       borderRadius: '10px',
-                      maxHeight: '320px',
+                      maxHeight: '360px',
                       overflowY: 'auto',
                       lineHeight: '1.75',
                       fontSize: '1rem',

@@ -19,27 +19,34 @@ const storage = multer.diskStorage({
 });
 const upload = multer({ storage });
 
+function cleanExtractedPdfText(raw) {
+  return (raw || '')
+    .replace(/--\s*\d+\s*of\s*\d+\s*--/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 async function extractPdfTextFromBuffer(buffer) {
   if (typeof pdfParseModule === 'function') {
     const parsed = await pdfParseModule(buffer);
-    return (parsed?.text || '').replace(/\s+/g, ' ').trim();
+    return cleanExtractedPdfText(parsed?.text);
   }
   if (pdfParseModule?.PDFParse) {
     const parser = new pdfParseModule.PDFParse({ data: buffer });
     const parsed = await parser.getText();
     await parser.destroy();
-    return (parsed?.text || '').replace(/\s+/g, ' ').trim();
+    return cleanExtractedPdfText(parsed?.text);
   }
   return '';
 }
 
 async function generateAccessibleSummary(rawText, title, subject) {
-  const clean = (rawText || '').replace(/\s+/g, ' ').trim();
+  const clean = cleanExtractedPdfText(rawText);
   const apiKey = process.env.GEMINI_API_KEY;
 
   if (apiKey && clean.length > 30) {
     try {
-      const prompt = `Summarize the following lesson text for a student with special educational needs in 3 clear, simple sentences plus 3 short bullet-point takeaways. Keep the tone encouraging and easy to understand.\n\nTitle: ${title}\nSubject: ${subject}\nContent:\n${clean.slice(0, 6000)}`;
+      const prompt = `Summarize the following lesson text for a student with special educational needs in 2 clear, simple sentences for the overview, followed by 3 distinct short bullet-point takeaways that do not repeat the overview word-for-word. Keep the tone encouraging and easy to understand.\n\nTitle: ${title}\nSubject: ${subject}\nContent:\n${clean.slice(0, 12000)}`;
 
       const response = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
@@ -63,16 +70,18 @@ async function generateAccessibleSummary(rawText, title, subject) {
   }
 
   if (clean.length > 0) {
-    const sentences = clean
-      .split(/(?<=[.!?])\s+/)
-      .filter((s) => s.trim().length > 20);
-    const overview = sentences.slice(0, 3).join(' ');
-    const takeaways = sentences
-      .slice(0, 3)
-      .map((s) => `• ${s.trim()}`)
-      .join('\n');
+    const segments = clean
+      .split(/(?<=[.!?])\s+|[●•▪]\s+/)
+      .map((s) => s.replace(/^[●•▪\-\d.)\s]+/, '').trim())
+      .filter((s) => s.length > 20);
 
-    return `Quick Overview (${title}): ${overview || clean.slice(0, 280)}\n\nKey Takeaways:\n${takeaways}`;
+    const uniqueSegments = [...new Set(segments)];
+    const overview = uniqueSegments.slice(0, 2).join(' ') || clean.slice(0, 240);
+    const remaining = uniqueSegments.slice(2, 5);
+    const takeawaySource = remaining.length > 0 ? remaining : uniqueSegments.slice(0, 3);
+    const takeaways = takeawaySource.map((s) => `• ${s}`).join('\n');
+
+    return `Quick Overview (${title}): ${overview}\n\nKey Takeaways:\n${takeaways}`;
   }
 
   return `Quick Overview (${title}): Core concepts and simplified study notes for ${subject}.`;
@@ -118,7 +127,7 @@ router.post('/summarize-pdf', upload.single('file'), async (req, res) => {
     const summary = await generateAccessibleSummary(extractedText, title, subject);
     res.json({
       summary,
-      extractedText: extractedText.slice(0, 4000)
+      extractedText: extractedText.slice(0, 50000)
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -180,7 +189,7 @@ router.post('/', upload.single('file'), async (req, res) => {
     }
 
     let finalSummary = (req.body.summary || '').trim();
-    let extractedContent = (req.body.content || '').trim();
+    let extractedContent = cleanExtractedPdfText(req.body.content);
     let visualUrl = null;
     let audioUrl = null;
 
@@ -195,7 +204,7 @@ router.post('/', upload.single('file'), async (req, res) => {
           visualUrl = `data:application/pdf;base64,${buffer.toString('base64')}`;
           const text = await extractPdfTextFromBuffer(buffer);
           if (text && text.length > 0) {
-            extractedContent = text.slice(0, 4000);
+            extractedContent = text.slice(0, 50000);
           }
         } catch (pdfErr) {
           console.warn('PDF text extraction skipped:', pdfErr.message);
