@@ -32,12 +32,13 @@ app.get('/api/demo-student', async (req, res) => {
 
 sequelize.sync({ alter: true })
   .then(async () => {
-    const tableName = Lesson.getTableName();
-    await sequelize.query(`
-      ALTER TABLE "${tableName}"
-      ALTER COLUMN "visualUrl" TYPE TEXT,
-      ALTER COLUMN "audioUrl" TYPE TEXT;
-    `).catch((err) => console.warn('Column alter note:', err.message));
+    for (const tbl of ['"Lessons"', 'lessons']) {
+      await sequelize.query(`
+        ALTER TABLE ${tbl}
+        ALTER COLUMN "visualUrl" TYPE TEXT,
+        ALTER COLUMN "audioUrl" TYPE TEXT;
+      `).catch(() => {});
+    }
 
     console.log('PostgreSQL Database Connected & Models Synchronized.');
 
