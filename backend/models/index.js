@@ -1,50 +1,11 @@
-import { DataTypes } from 'sequelize';
 import { sequelize } from '../config/database.js';
+import { User } from './User.js';
+import { Lesson } from './Lesson.js';
+import { Progress } from './Progress.js';
 
-export const Lesson = sequelize.define('Lesson', {
-  id: {
-    type: DataTypes.UUID,
-    defaultValue: DataTypes.UUIDV4,
-    primaryKey: true
-  },
-  title: {
-    type: DataTypes.STRING,
-    allowNull: false
-  },
-  subject: {
-    type: DataTypes.STRING,
-    allowNull: false
-  },
-  content: {
-    type: DataTypes.TEXT,
-    allowNull: false
-  },
-  pdfSummary: {
-    type: DataTypes.TEXT,
-    allowNull: true
-  },
-  visualUrl: {
-    type: DataTypes.TEXT,
-    allowNull: true
-  },
-  audioUrl: {
-    type: DataTypes.TEXT,
-    allowNull: true
-  },
-  interactiveQuiz: {
-    type: DataTypes.JSONB,
-    defaultValue: []
-  },
-  targetType: {
-    type: DataTypes.STRING,
-    defaultValue: 'all'
-  },
-  targetGrade: {
-    type: DataTypes.STRING,
-    allowNull: true
-  },
-  assignedStudentIds: {
-    type: DataTypes.JSONB,
-    defaultValue: []
-  }
-});
+User.hasMany(Progress, { foreignKey: 'studentId' });
+Lesson.hasMany(Progress, { foreignKey: 'lessonId' });
+Progress.belongsTo(User, { foreignKey: 'studentId' });
+Progress.belongsTo(Lesson, { foreignKey: 'lessonId' });
+
+export { sequelize, User, Lesson, Progress };
