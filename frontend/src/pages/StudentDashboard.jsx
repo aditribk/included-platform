@@ -10,6 +10,8 @@ export default function StudentDashboard({ user, onUserUpdate }) {
   const [selectedAnswers, setSelectedAnswers] = useState({});
   const [quizResult, setQuizResult] = useState(null);
 
+  const isPdfUrl = (url) => Boolean(url && /\.pdf(\?.*)?$/i.test(url));
+
   useEffect(() => {
     const query = user?.id ? `?studentId=${encodeURIComponent(user.id)}` : '';
     fetch(`${API_BASE_URL}/api/lessons${query}`)
@@ -18,8 +20,15 @@ export default function StudentDashboard({ user, onUserUpdate }) {
         if (Array.isArray(data) && data.length > 0) {
           setLessons(data);
           setActiveIndex(0);
-          if (data[0]?.visualUrl) {
+          const first = data[0];
+          if (isPdfUrl(first?.visualUrl)) {
+            setSelectedMode('reading');
+          } else if (first?.visualUrl) {
             setSelectedMode('visual');
+          } else if (first?.audioUrl) {
+            setSelectedMode('audio');
+          } else if (first?.pdfSummary) {
+            setSelectedMode('reading');
           }
         } else {
           setLessons([]);
@@ -33,7 +42,7 @@ export default function StudentDashboard({ user, onUserUpdate }) {
     id: current?.id,
     title: current?.title || "Understanding Ecosystems & Biodiversity",
     subject: current?.subject || "Science",
-    visualUrl: current?.visualUrl || "https://www.w3schools.com/html/mov_bbb.mp4",
+    visualUrl: current?.visualUrl || (current ? null : "https://www.w3schools.com/html/mov_bbb.mp4"),
     audioUrl: current?.audioUrl || "https://www.w3schools.com/html/horse.mp3",
     pdfSummary: current?.pdfSummary || "Quick Overview: Ecosystems are communities where living organisms (plants, animals) interact with non-living elements (sunlight, water, soil) to sustain life.",
     readingText: current?.content || "An ecosystem is a geographical area where plants, animals, and other organisms work together to form a bubble of life. Ecosystems contain biotic or living parts, as well as abiotic factors, or nonliving parts.",
@@ -42,6 +51,7 @@ export default function StudentDashboard({ user, onUserUpdate }) {
       : [{ q: "What is an abiotic component?", options: ["Plants", "Sunlight", "Animals"], answer: 1 }]
   };
 
+  const isPdfLesson = isPdfUrl(activeLesson.visualUrl);
   const isImageFile = /\.(png|jpe?g|gif|webp|svg)$/i.test(activeLesson.visualUrl || '');
 
   const handleLessonChange = (newIndex) => {
@@ -50,7 +60,9 @@ export default function StudentDashboard({ user, onUserUpdate }) {
     setQuizResult(null);
 
     const nextLesson = lessons[newIndex];
-    if (nextLesson?.visualUrl) {
+    if (isPdfUrl(nextLesson?.visualUrl)) {
+      setSelectedMode('reading');
+    } else if (nextLesson?.visualUrl) {
       setSelectedMode('visual');
     } else if (nextLesson?.audioUrl) {
       setSelectedMode('audio');
@@ -93,6 +105,30 @@ export default function StudentDashboard({ user, onUserUpdate }) {
       alert('Error saving score: ' + err.message);
     }
   };
+
+  const renderPdfViewer = () => (
+    <div style={{ marginTop: '0.5rem' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+        <strong>📄 Full Lesson Document (PDF)</strong>
+        <a
+          href={activeLesson.visualUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="btn-primary"
+          style={{ padding: '0.35rem 0.85rem', fontSize: '0.85rem', textDecoration: 'none' }}
+        >
+          Open PDF in New Tab
+        </a>
+      </div>
+      <iframe
+        src={activeLesson.visualUrl}
+        title={activeLesson.title}
+        width="100%"
+        height="560px"
+        style={{ border: '1px solid var(--border-subtle)', borderRadius: '10px', backgroundColor: '#fff' }}
+      />
+    </div>
+  );
 
   return (
     <div>
@@ -194,7 +230,9 @@ export default function StudentDashboard({ user, onUserUpdate }) {
                 borderRadius: '12px',
                 border: '1px solid var(--border-subtle)'
               }}>
-                {isImageFile ? (
+                {isPdfLesson ? (
+                  renderPdfViewer()
+                ) : isImageFile ? (
                   <img
                     src={activeLesson.visualUrl}
                     alt={`${activeLesson.title} visual learning diagram`}
@@ -207,11 +245,15 @@ export default function StudentDashboard({ user, onUserUpdate }) {
                       margin: '0 auto'
                     }}
                   />
-                ) : (
+                ) : activeLesson.visualUrl ? (
                   <video key={activeLesson.visualUrl} controls width="100%" style={{ borderRadius: '8px', maxHeight: '400px', display: 'block' }}>
                     <source src={activeLesson.visualUrl} type="video/mp4" />
                     Your browser does not support video playback.
                   </video>
+                ) : (
+                  <p style={{ margin: '1rem', color: 'var(--text-muted)', textAlign: 'center' }}>
+                    No video or image attached to this lesson. Switch to <strong>Reading Mode</strong> to view the lesson material.
+                  </p>
                 )}
               </div>
             )}
@@ -270,9 +312,11 @@ export default function StudentDashboard({ user, onUserUpdate }) {
                         🔊 Listen to Summary
                       </button>
                     </div>
-                    <p style={{ margin: 0, lineHeight: '1.6' }}>{activeLesson.pdfSummary}</p>
+                    <p style={{ margin: 0, lineHeight: '1.6', whiteSpace: 'pre-line' }}>{activeLesson.pdfSummary}</p>
                   </div>
                 )}
+
+                {isPdfLesson && renderPdfViewer()}
 
                 <article className="lesson-reader" style={{ margin: 0, maxWidth: '100%', fontSize: '1.1rem', lineHeight: '1.8' }}>
                   <p style={{ margin: 0 }}>{activeLesson.readingText}</p>

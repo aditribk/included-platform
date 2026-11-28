@@ -6,7 +6,7 @@ import { createRequire } from 'module';
 import { Lesson, User } from '../models/index.js';
 
 const require = createRequire(import.meta.url);
-const pdfParse = require('pdf-parse');
+const pdfParseModule = require('pdf-parse');
 
 const router = express.Router();
 
@@ -18,6 +18,20 @@ const storage = multer.diskStorage({
   filename: (req, file, cb) => cb(null, `${Date.now()}-${file.originalname.replace(/\s+/g, '_')}`)
 });
 const upload = multer({ storage });
+
+async function extractPdfTextFromBuffer(buffer) {
+  if (typeof pdfParseModule === 'function') {
+    const parsed = await pdfParseModule(buffer);
+    return (parsed?.text || '').replace(/\s+/g, ' ').trim();
+  }
+  if (pdfParseModule?.PDFParse) {
+    const parser = new pdfParseModule.PDFParse({ data: buffer });
+    const parsed = await parser.getText();
+    await parser.destroy();
+    return (parsed?.text || '').replace(/\s+/g, ' ').trim();
+  }
+  return '';
+}
 
 async function generateAccessibleSummary(rawText, title, subject) {
   const clean = (rawText || '').replace(/\s+/g, ' ').trim();
@@ -92,8 +106,7 @@ router.post('/summarize-pdf', upload.single('file'), async (req, res) => {
 
     try {
       const buffer = fs.readFileSync(req.file.path);
-      const parsed = await pdfParse(buffer);
-      extractedText = (parsed?.text || '').replace(/\s+/g, ' ').trim();
+      extractedText = await extractPdfTextFromBuffer(buffer);
     } catch (err) {
       console.warn('PDF parse warning:', err.message);
     } finally {
@@ -177,11 +190,12 @@ router.post('/', upload.single('file'), async (req, res) => {
       const isPdf = req.file.mimetype === 'application/pdf' || /\.pdf$/i.test(req.file.originalname);
 
       if (isPdf) {
+        visualUrl = fileUrl;
         try {
           const buffer = fs.readFileSync(req.file.path);
-          const parsed = await pdfParse(buffer);
-          if (parsed?.text && parsed.text.trim().length > 0) {
-            extractedContent = parsed.text.replace(/\s+/g, ' ').trim().slice(0, 4000);
+          const text = await extractPdfTextFromBuffer(buffer);
+          if (text && text.length > 0) {
+            extractedContent = text.slice(0, 4000);
           }
         } catch (pdfErr) {
           console.warn('PDF text extraction skipped:', pdfErr.message);
