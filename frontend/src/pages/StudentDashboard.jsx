@@ -10,7 +10,8 @@ export default function StudentDashboard({ user, onUserUpdate }) {
   const [selectedAnswers, setSelectedAnswers] = useState({});
   const [quizResult, setQuizResult] = useState(null);
 
-  const isPdfUrl = (url) => Boolean(url && /\.pdf(\?.*)?$/i.test(url));
+  const isPdfUrl = (url) =>
+    Boolean(url && (/\.pdf(\?.*)?$/i.test(url) || url.startsWith('data:application/pdf')));
 
   useEffect(() => {
     const query = user?.id ? `?studentId=${encodeURIComponent(user.id)}` : '';
@@ -71,6 +72,23 @@ export default function StudentDashboard({ user, onUserUpdate }) {
     }
   };
 
+  const handleOpenPdfInNewTab = () => {
+    if (!activeLesson.visualUrl) return;
+    if (activeLesson.visualUrl.startsWith('data:application/pdf')) {
+      const base64 = activeLesson.visualUrl.split(',')[1];
+      const byteChars = atob(base64);
+      const byteNumbers = new Array(byteChars.length);
+      for (let i = 0; i < byteChars.length; i += 1) {
+        byteNumbers[i] = byteChars.charCodeAt(i);
+      }
+      const blob = new Blob([new Uint8Array(byteNumbers)], { type: 'application/pdf' });
+      const blobUrl = URL.createObjectURL(blob);
+      window.open(blobUrl, '_blank', 'noopener,noreferrer');
+    } else {
+      window.open(activeLesson.visualUrl, '_blank', 'noopener,noreferrer');
+    }
+  };
+
   const handleQuizSubmit = async () => {
     const questions = activeLesson.interactiveQuiz;
     const answeredCount = Object.keys(selectedAnswers).length;
@@ -114,39 +132,44 @@ export default function StudentDashboard({ user, onUserUpdate }) {
           <a
             href={activeLesson.visualUrl}
             download={`${activeLesson.title.replace(/\s+/g, '_')}.pdf`}
-            target="_blank"
-            rel="noopener noreferrer"
             className="btn-primary"
             style={{ padding: '0.4rem 0.9rem', fontSize: '0.85rem', textDecoration: 'none' }}
           >
             ⬇️ Download PDF
           </a>
-          <a
-            href={activeLesson.visualUrl}
-            target="_blank"
-            rel="noopener noreferrer"
+          <button
+            type="button"
+            onClick={handleOpenPdfInNewTab}
             style={{
               padding: '0.4rem 0.9rem',
               fontSize: '0.85rem',
-              textDecoration: 'none',
               borderRadius: '8px',
               border: '1px solid var(--accent-primary)',
               backgroundColor: 'var(--bg-elevated)',
               color: 'var(--accent-primary)',
-              fontWeight: '600'
+              fontWeight: '600',
+              cursor: 'pointer'
             }}
           >
             ↗️ Open in New Tab
-          </a>
+          </button>
         </div>
       </div>
-      <iframe
-        src={activeLesson.visualUrl}
-        title={activeLesson.title}
+      <object
+        data={activeLesson.visualUrl}
+        type="application/pdf"
         width="100%"
-        height="600px"
-        style={{ border: '1px solid var(--border-subtle)', borderRadius: '10px', backgroundColor: '#fff' }}
-      />
+        height="620px"
+        style={{ border: '1px solid var(--border-subtle)', borderRadius: '10px', backgroundColor: '#fff', display: 'block' }}
+      >
+        <iframe
+          src={activeLesson.visualUrl}
+          title={activeLesson.title}
+          width="100%"
+          height="620px"
+          style={{ border: 'none', borderRadius: '10px' }}
+        />
+      </object>
     </div>
   );
 

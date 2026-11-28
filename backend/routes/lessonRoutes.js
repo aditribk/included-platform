@@ -186,19 +186,24 @@ router.post('/', upload.single('file'), async (req, res) => {
 
     if (req.file) {
       const baseUrl = process.env.RENDER_EXTERNAL_URL || 'http://localhost:5000';
-      const fileUrl = `${baseUrl}/uploads/${req.file.filename}`;
+      const fileUrl = `${baseUrl}/uploads/${encodeURIComponent(req.file.filename)}`;
       const isPdf = req.file.mimetype === 'application/pdf' || /\.pdf$/i.test(req.file.originalname);
 
       if (isPdf) {
-        visualUrl = fileUrl;
         try {
           const buffer = fs.readFileSync(req.file.path);
+          visualUrl = `data:application/pdf;base64,${buffer.toString('base64')}`;
           const text = await extractPdfTextFromBuffer(buffer);
           if (text && text.length > 0) {
             extractedContent = text.slice(0, 4000);
           }
         } catch (pdfErr) {
           console.warn('PDF text extraction skipped:', pdfErr.message);
+          visualUrl = fileUrl;
+        } finally {
+          if (fs.existsSync(req.file.path)) {
+            fs.unlinkSync(req.file.path);
+          }
         }
         if (!finalSummary) {
           finalSummary = await generateAccessibleSummary(extractedContent, title, subject);
