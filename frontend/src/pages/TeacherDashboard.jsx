@@ -178,7 +178,10 @@ export default function TeacherDashboard({ user, onUserUpdate }) {
         method: 'POST',
         body: payload
       });
-      if (!res.ok) throw new Error('Failed to save lesson to server');
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || `Server returned ${res.status}`);
+      }
 
       alert(`Lesson "${formData.title}" published and assigned!`);
       setFormData({
