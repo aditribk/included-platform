@@ -9,9 +9,17 @@ export default function StudentDashboard({ user, onUserUpdate }) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [selectedAnswers, setSelectedAnswers] = useState({});
   const [quizResult, setQuizResult] = useState(null);
+  const [speechStatus, setSpeechStatus] = useState('idle'); // 'idle' | 'speaking' | 'paused'
+  const [speechSource, setSpeechSource] = useState(null); // 'summary' | 'full'
 
   const isPdfUrl = (url) =>
     Boolean(url && (/\.pdf(\?.*)?$/i.test(url) || url.startsWith('data:application/pdf')));
+
+  useEffect(() => {
+    return () => {
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    };
+  }, [activeIndex]);
 
   useEffect(() => {
     const query = user?.id ? `?studentId=${encodeURIComponent(user.id)}` : '';
@@ -44,9 +52,9 @@ export default function StudentDashboard({ user, onUserUpdate }) {
     title: current?.title || "Understanding Ecosystems & Biodiversity",
     subject: current?.subject || "Science",
     visualUrl: current?.visualUrl || (current ? null : "https://www.w3schools.com/html/mov_bbb.mp4"),
-    audioUrl: current?.audioUrl || "https://www.w3schools.com/html/horse.mp3",
-    pdfSummary: current?.pdfSummary || "Quick Overview: Ecosystems are communities where living organisms (plants, animals) interact with non-living elements (sunlight, water, soil) to sustain life.",
-    readingText: current?.content || "An ecosystem is a geographical area where plants, animals, and other organisms work together to form a bubble of life. Ecosystems contain biotic or living parts, as well as abiotic factors, or nonliving parts.",
+    audioUrl: current?.audioUrl || null,
+    pdfSummary: current?.pdfSummary || (current ? '' : "Quick Overview: Ecosystems are communities where living organisms (plants, animals) interact with non-living elements (sunlight, water, soil) to sustain life."),
+    readingText: current?.content || (current ? '' : "An ecosystem is a geographical area where plants, animals, and other organisms work together to form a bubble of life. Ecosystems contain biotic or living parts, as well as abiotic factors, or nonliving parts."),
     interactiveQuiz: Array.isArray(current?.interactiveQuiz) && current.interactiveQuiz.length > 0
       ? current.interactiveQuiz
       : [{ q: "What is an abiotic component?", options: ["Plants", "Sunlight", "Animals"], answer: 1 }]
@@ -54,8 +62,53 @@ export default function StudentDashboard({ user, onUserUpdate }) {
 
   const isPdfLesson = isPdfUrl(activeLesson.visualUrl);
   const isImageFile = /\.(png|jpe?g|gif|webp|svg)$/i.test(activeLesson.visualUrl || '');
+  const cleanReadingText = (activeLesson.readingText || '').trim();
+  const hasReadableText =
+    cleanReadingText.length > 0 &&
+    !cleanReadingText.startsWith('Accessible lesson material for ');
+
+  const handleToggleSpeech = (source, text) => {
+    if (!('speechSynthesis' in window) || !text) return;
+    const synth = window.speechSynthesis;
+
+    if (speechSource === source && speechStatus === 'speaking') {
+      synth.pause();
+      setSpeechStatus('paused');
+      return;
+    }
+
+    if (speechSource === source && speechStatus === 'paused') {
+      synth.resume();
+      setSpeechStatus('speaking');
+      return;
+    }
+
+    synth.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.rate = user?.speechRate || 0.9;
+    utterance.onend = () => {
+      setSpeechStatus('idle');
+      setSpeechSource(null);
+    };
+    utterance.onerror = () => {
+      setSpeechStatus('idle');
+      setSpeechSource(null);
+    };
+    setSpeechSource(source);
+    setSpeechStatus('speaking');
+    synth.speak(utterance);
+  };
+
+  const handleStopSpeech = () => {
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    setSpeechStatus('idle');
+    setSpeechSource(null);
+  };
 
   const handleLessonChange = (newIndex) => {
+    handleStopSpeech();
     setActiveIndex(newIndex);
     setSelectedAnswers({});
     setQuizResult(null);
@@ -173,10 +226,12 @@ export default function StudentDashboard({ user, onUserUpdate }) {
     </div>
   );
 
+  const fullAudioScript = `${activeLesson.title}. ${cleanReadingText}`;
+
   return (
     <div>
       <AccessibilityBar
-        textToRead={`${activeLesson.title}. ${activeLesson.pdfSummary} ${activeLesson.readingText}`}
+        textToRead={`${activeLesson.title}. ${activeLesson.pdfSummary} ${cleanReadingText}`}
         user={user}
         onUserUpdate={onUserUpdate}
       />
@@ -303,19 +358,87 @@ export default function StudentDashboard({ user, onUserUpdate }) {
 
             {selectedMode === 'audio' && (
               <div style={{
-                padding: '2rem',
-                textAlign: 'center',
+                padding: '1.75rem',
                 backgroundColor: 'var(--bg-elevated)',
                 border: '1px solid var(--border-subtle)',
                 borderRadius: '12px'
               }}>
-                <p style={{ marginTop: 0, color: 'var(--text-muted)', fontWeight: '500' }}>
-                  Click play to listen to the audio lesson narrative:
-                </p>
-                <audio key={activeLesson.audioUrl} controls style={{ width: '100%', maxWidth: '540px', marginTop: '0.75rem' }}>
-                  <source src={activeLesson.audioUrl} type="audio/mpeg" />
-                  Your browser does not support audio playback.
-                </audio>
+                {activeLesson.audioUrl ? (
+                  <div style={{ textAlign: 'center' }}>
+                    <p style={{ marginTop: 0, color: 'var(--text-muted)', fontWeight: '500' }}>
+                      Click play to listen to the audio lesson narrative:
+                    </p>
+                    <audio key={activeLesson.audioUrl} controls style={{ width: '100%', maxWidth: '540px', marginTop: '0.75rem' }}>
+                      <source src={activeLesson.audioUrl} type="audio/mpeg" />
+                      Your browser does not support audio playback.
+                    </audio>
+                  </div>
+                ) : hasReadableText ? (
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
+                      <div>
+                        <strong style={{ fontSize: '1.05rem', color: 'var(--accent-primary)' }}>
+                          🎧 PDF Audio Reader
+                        </strong>
+                        <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.9rem', color: 'var(--text-muted)' }}>
+                          Listen to the full extracted PDF lesson read aloud at your preferred speech pace ({user?.speechRate || 0.9}x).
+                        </p>
+                      </div>
+
+                      <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleSpeech('full', fullAudioScript)}
+                          className="btn-primary"
+                          style={{ padding: '0.55rem 1.15rem', fontSize: '0.9rem' }}
+                        >
+                          {speechSource === 'full' && speechStatus === 'speaking'
+                            ? '⏸️ Pause Reading'
+                            : speechSource === 'full' && speechStatus === 'paused'
+                            ? '▶️ Resume Reading'
+                            : '🔊 Read PDF Aloud'}
+                        </button>
+
+                        {speechSource === 'full' && speechStatus !== 'idle' && (
+                          <button
+                            type="button"
+                            onClick={handleStopSpeech}
+                            style={{
+                              padding: '0.55rem 0.95rem',
+                              fontSize: '0.9rem',
+                              fontWeight: '600',
+                              borderRadius: '8px',
+                              border: '1px solid #fecaca',
+                              backgroundColor: '#fee2e2',
+                              color: '#991b1b',
+                              cursor: 'pointer'
+                            }}
+                          >
+                            ⏹️ Stop
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <div style={{
+                      padding: '1rem 1.15rem',
+                      backgroundColor: 'var(--bg-canvas)',
+                      border: '1px solid var(--border-subtle)',
+                      borderRadius: '10px',
+                      maxHeight: '320px',
+                      overflowY: 'auto',
+                      lineHeight: '1.75',
+                      fontSize: '1rem',
+                      whiteSpace: 'pre-line'
+                    }}>
+                      {cleanReadingText}
+                    </div>
+                  </div>
+                ) : (
+                  <p style={{ margin: '0.5rem 0', color: 'var(--text-muted)', textAlign: 'center' }}>
+                    No audio recording or readable text is available for this lesson.
+                  </p>
+                )}
               </div>
             )}
 
@@ -331,29 +454,47 @@ export default function StudentDashboard({ user, onUserUpdate }) {
                   }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem', flexWrap: 'wrap', gap: '0.5rem' }}>
                       <strong>📄 Lesson PDF Summary</strong>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if ('speechSynthesis' in window) {
-                            window.speechSynthesis.cancel();
-                            const u = new SpeechSynthesisUtterance(activeLesson.pdfSummary);
-                            u.rate = user?.speechRate || 0.9;
-                            window.speechSynthesis.speak(u);
-                          }
-                        }}
-                        style={{
-                          padding: '0.3rem 0.75rem',
-                          fontSize: '0.8rem',
-                          fontWeight: '600',
-                          borderRadius: '8px',
-                          border: '1px solid var(--accent-primary)',
-                          backgroundColor: 'var(--bg-elevated)',
-                          color: 'var(--accent-primary)',
-                          cursor: 'pointer'
-                        }}
-                      >
-                        🔊 Listen to Summary
-                      </button>
+                      <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center' }}>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleSpeech('summary', activeLesson.pdfSummary)}
+                          style={{
+                            padding: '0.3rem 0.75rem',
+                            fontSize: '0.8rem',
+                            fontWeight: '600',
+                            borderRadius: '8px',
+                            border: '1px solid var(--accent-primary)',
+                            backgroundColor: 'var(--bg-elevated)',
+                            color: 'var(--accent-primary)',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          {speechSource === 'summary' && speechStatus === 'speaking'
+                            ? '⏸️ Pause'
+                            : speechSource === 'summary' && speechStatus === 'paused'
+                            ? '▶️ Resume'
+                            : '🔊 Listen to Summary'}
+                        </button>
+
+                        {speechSource === 'summary' && speechStatus !== 'idle' && (
+                          <button
+                            type="button"
+                            onClick={handleStopSpeech}
+                            style={{
+                              padding: '0.3rem 0.7rem',
+                              fontSize: '0.8rem',
+                              fontWeight: '600',
+                              borderRadius: '8px',
+                              border: '1px solid #fecaca',
+                              backgroundColor: '#fee2e2',
+                              color: '#991b1b',
+                              cursor: 'pointer'
+                            }}
+                          >
+                            ⏹️ Stop
+                          </button>
+                        )}
+                      </div>
                     </div>
                     <p style={{ margin: 0, lineHeight: '1.6', whiteSpace: 'pre-line' }}>{activeLesson.pdfSummary}</p>
                   </div>
@@ -361,10 +502,14 @@ export default function StudentDashboard({ user, onUserUpdate }) {
 
                 {isPdfLesson ? (
                   renderPdfViewer()
-                ) : (
+                ) : cleanReadingText ? (
                   <article className="lesson-reader" style={{ margin: 0, maxWidth: '100%', fontSize: '1.1rem', lineHeight: '1.8' }}>
-                    <p style={{ margin: 0 }}>{activeLesson.readingText}</p>
+                    <p style={{ margin: 0 }}>{cleanReadingText}</p>
                   </article>
+                ) : (
+                  <p style={{ margin: '0.5rem 0', color: 'var(--text-muted)', textAlign: 'center' }}>
+                    No reading text is available for this lesson.
+                  </p>
                 )}
               </div>
             )}
